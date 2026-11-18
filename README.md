@@ -47,8 +47,8 @@ folder names.
 ## Getting started
 
 ```bash
-git clone <your-repo-url>
-cd <your-repo-folder>
+git clone https://github.com/Amanathussain205/PyLumo.git
+cd PyLumo
 python -m venv .venv
 .venv\Scripts\activate          # Windows; use `source .venv/bin/activate` on macOS/Linux
 pip install -r requirements.txt
