@@ -1,0 +1,169 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>PyLumo</title>
+  <meta name="description" content="PyLumo, an AI Python tutor that teaches at your level.">
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='9' fill='%230F2E2B'/%3E%3Ccircle cx='16' cy='15' r='7' fill='%23F2B13C'/%3E%3Crect x='12' y='23' width='8' height='3' rx='1.5' fill='%23F2B13C'/%3E%3C/svg%3E">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Figtree:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;600&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="styles.css">
+  <script>
+    try {
+      const t = localStorage.getItem("pylumo.theme");
+      if (t) document.documentElement.dataset.theme = t;
+    } catch (e) {}
+  </script>
+</head>
+<body>
+  <a class="skip" href="#composerInput">Skip to the question box</a>
+
+  <div class="shell">
+    <!-- ======================= Sidebar ======================= -->
+    <aside class="side" id="side" aria-label="Chats and memory">
+      <div class="brand">
+        <span class="lamp" aria-hidden="true"><span class="lamp-glow"></span></span>
+        <div>
+          <p class="brand-name">PyLumo</p>
+          <p class="brand-tag">Making Python click</p>
+        </div>
+        <button class="icon-btn side-close" id="sideClose" type="button" aria-label="Close sidebar">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg>
+        </button>
+      </div>
+
+      <button class="new-chat" id="newChatBtn" type="button">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>
+        New chat
+        <kbd class="kbd-hint">Ctrl K</kbd>
+      </button>
+
+      <nav class="history" aria-label="Your chats">
+        <p class="side-heading">Chats</p>
+        <ul id="historyList" class="history-list"></ul>
+      </nav>
+
+      <section class="memory" aria-labelledby="memoryTitle">
+        <div class="memory-head">
+          <p class="side-heading" id="memoryTitle">Memory</p>
+          <button class="text-btn" id="viewSummaryBtn" type="button">View summary</button>
+        </div>
+        <div class="memory-dots" id="memoryDots" role="img"></div>
+        <p class="memory-text" id="memoryText"></p>
+        <p class="memory-warning" id="memoryWarning" role="alert" hidden></p>
+      </section>
+
+      <section class="status" aria-label="API status">
+        <span class="status-dot" id="statusDot"></span>
+        <span class="status-text" id="statusText">Connecting…</span>
+      </section>
+    </aside>
+    <div class="scrim" id="scrim" hidden></div>
+
+    <!-- ======================= Main ======================= -->
+    <main class="main">
+      <header class="topbar">
+        <button class="icon-btn menu-btn" id="menuBtn" type="button" aria-label="Open sidebar">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h10"/></svg>
+        </button>
+        <h1 class="chat-title" id="chatTitle">New chat</h1>
+
+        <div class="level" role="radiogroup" aria-label="Your Python level" id="levelGroup"></div>
+
+        <button class="icon-btn" id="themeBtn" type="button" aria-label="Switch colour theme" title="Switch theme"></button>
+        <button class="icon-btn" id="settingsBtn" type="button" aria-label="Tutor settings" title="Tutor settings">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h10M18 6h2M4 12h4M12 12h8M4 18h12M20 18h0"/><circle cx="16" cy="6" r="2"/><circle cx="10" cy="12" r="2"/><circle cx="18" cy="18" r="2"/></svg>
+        </button>
+      </header>
+
+      <div class="scroller" id="scroller">
+        <div class="thread" id="thread" aria-live="polite"></div>
+      </div>
+
+      <div class="dock">
+        <div class="error-bar" id="errorBar" role="alert" hidden>
+          <p id="errorText"></p>
+          <button class="btn btn-small" id="retryBtn" type="button">Try again</button>
+          <button class="icon-btn" id="errorClose" type="button" aria-label="Dismiss">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg>
+          </button>
+        </div>
+
+        <form class="composer" id="composer" autocomplete="off">
+          <div class="slash-menu" id="slashMenu" role="listbox" hidden></div>
+          <label class="sr-only" for="composerInput">Ask PyLumo about Python</label>
+          <textarea id="composerInput" rows="1" placeholder="Ask anything about Python, or paste code…" maxlength="20000"></textarea>
+          <div class="composer-bar">
+            <div class="mode-wrap">
+              <button class="mode-pill" id="modeBtn" type="button" aria-haspopup="menu" aria-expanded="false">
+                <span id="modeLabel">Ask anything</span>
+                <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 10l5 5 5-5"/></svg>
+              </button>
+              <div class="mode-menu" id="modeMenu" role="menu" hidden></div>
+            </div>
+            <p class="composer-hint"><kbd>Enter</kbd> to send, <kbd>Shift</kbd>+<kbd>Enter</kbd> for a new line, <kbd>/</kbd> for commands</p>
+            <button class="send" id="sendBtn" type="submit" aria-label="Send question" disabled>
+              <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 19V5M6 11l6-6 6 6"/></svg>
+            </button>
+          </div>
+        </form>
+        <p class="fineprint">PyLumo reviews code but doesn't run it. Check important answers yourself.</p>
+      </div>
+    </main>
+  </div>
+
+  <!-- Settings -->
+  <dialog class="dialog" id="settingsDialog" aria-labelledby="settingsTitle">
+    <form id="settingsForm">
+      <h2 id="settingsTitle">Tutor settings</h2>
+      <label class="field">
+        <span class="field-row"><span>Creativity</span><output id="tempOut"></output></span>
+        <input type="range" id="tempInput" min="0" max="1" step="0.1">
+        <small>Lower keeps answers focused and consistent. Higher gives more varied explanations.</small>
+      </label>
+      <label class="field">
+        <span class="field-row"><span>Longest answer</span><output id="tokensOut"></output></span>
+        <input type="range" id="tokensInput" min="256" max="2048" step="256">
+        <small>The most tokens PyLumo can use in one reply.</small>
+      </label>
+      <label class="field">
+        <span>Server address</span>
+        <input type="url" id="apiInput" placeholder="http://127.0.0.1:8000">
+        <small>Where <code>uvicorn api:app</code> is running. Leave blank to use this page's server.</small>
+      </label>
+      <p class="model-line" id="modelLine"></p>
+      <div class="dialog-actions">
+        <button class="btn btn-ghost" type="button" id="settingsCancel">Cancel</button>
+        <button class="btn" type="submit">Save settings</button>
+      </div>
+    </form>
+  </dialog>
+
+  <!-- Memory summary -->
+  <dialog class="dialog" id="summaryDialog" aria-labelledby="summaryTitle">
+    <h2 id="summaryTitle">What PyLumo remembers</h2>
+    <p class="dialog-lead">Every five exchanges, PyLumo condenses the conversation into this summary. It reads the summary plus your latest messages, never the whole chat.</p>
+    <div class="summary-box" id="summaryBox"></div>
+    <div class="dialog-actions">
+      <button class="btn" type="button" id="summaryClose">Close</button>
+    </div>
+  </dialog>
+
+  <!-- Confirm -->
+  <dialog class="dialog dialog-small" id="confirmDialog" aria-labelledby="confirmTitle">
+    <h2 id="confirmTitle"></h2>
+    <p id="confirmText"></p>
+    <div class="dialog-actions">
+      <button class="btn btn-ghost" type="button" id="confirmNo">Cancel</button>
+      <button class="btn btn-danger" type="button" id="confirmYes">Delete</button>
+    </div>
+  </dialog>
+
+  <div class="toasts" id="toasts" aria-live="polite"></div>
+
+  <script src="markdown.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>

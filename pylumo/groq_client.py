@@ -7,12 +7,17 @@ import random
 import re
 import threading
 import time
+from functools import lru_cache
 from email.utils import parsedate_to_datetime
 from typing import Optional
 from datetime import datetime, timezone
 import groq
-import streamlit as st
 from groq import Groq
+
+try:  # Streamlit is optional: the web API (api.py) runs without it.
+    import streamlit as st
+except ImportError:  # pragma: no cover - depends on the environment
+    st = None
 
 from .config import (
     API_KEY,
@@ -26,7 +31,39 @@ from .config import (
 )
 
 
-@st.cache_resource(show_spinner=False)
+# ------------------------------------------------------------
+# Status hooks
+# ------------------------------------------------------------
+# By default, API status goes to Streamlit's session state and retry notices
+# are shown with st.caption(). Another front end (such as the FastAPI web
+# server in api.py) can register its own handlers instead.
+
+_status_hooks = {"on_error": None, "on_notice": None}
+
+
+def set_status_hooks(on_error=None, on_notice=None) -> None:
+    """Route API diagnostics somewhere other than Streamlit."""
+    _status_hooks["on_error"] = on_error
+    _status_hooks["on_notice"] = on_notice
+
+
+def _store_last_error(value) -> None:
+    hook = _status_hooks["on_error"]
+    if hook is not None:
+        hook(value)
+    elif st is not None:
+        st.session_state.last_api_error = value
+
+
+def _notify(text: str) -> None:
+    hook = _status_hooks["on_notice"]
+    if hook is not None:
+        hook(text)
+    elif st is not None:
+        st.caption(text)
+
+
+@lru_cache(maxsize=None)
 def get_client(api_key: str) -> Groq:
     """Create and cache the Groq client.
 
@@ -172,7 +209,7 @@ class RequestGate:
             time.sleep(delay)
 
 
-@st.cache_resource(show_spinner=False)
+@lru_cache(maxsize=None)
 def get_request_gate(interval: float) -> RequestGate:
     return RequestGate(interval)
 
@@ -180,10 +217,10 @@ def get_request_gate(interval: float) -> RequestGate:
 def record_api_error(exc, category: str, purpose: str) -> str:
     details = redact_error(str(exc))
     code = getattr(exc, "status_code", None) or getattr(exc, "code", None)
-    st.session_state.last_api_error = {
+    _store_last_error({
         "model": MODEL, "purpose": purpose, "code": code,
         "category": category, "details": details,
-    }
+    })
     LOGGER.warning(
         "Groq %s | model=%s | code=%s | category=%s | %s",
         purpose, MODEL, code, category, details,
@@ -219,7 +256,7 @@ def generate_with_retry(
                 temperature=temperature,
                 max_completion_tokens=max_tokens,
             )
-            st.session_state.last_api_error = None
+            _store_last_error(None)
             return response
 
         except groq.APIStatusError as exc:
@@ -249,7 +286,7 @@ def generate_with_retry(
                 gate.cooldown(delay)
 
                 if attempt < MAX_API_ATTEMPTS and delay <= wait_budget:
-                    st.caption(
+                    _notify(
                         f"Groq returned a temporary error ({code}). "
                         f"Retrying {purpose}: attempt {attempt + 1}/{MAX_API_ATTEMPTS}."
                     )

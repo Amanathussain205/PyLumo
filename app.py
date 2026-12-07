@@ -14,6 +14,7 @@ from pylumo.groq_client import (
     record_api_error,
     show_api_status,
 )
+from pylumo.learning import GUIDED_PROMPTS, QUICK_PROMPTS
 from pylumo.memory import MemoryUpdateError, build_tutor_messages
 from pylumo.prompts import MEMORY_CONTEXT_INSTRUCTION, SYSTEM_PROMPT
 from pylumo.session import (
@@ -634,41 +635,6 @@ QUICK_START_TIP = """
     <em>Debug My Code</em> to investigate an error, or <em>Quiz Me</em> to practise.
 </div>
 """
-
-QUICK_PROMPTS = {
-    "Variables": "Explain Python variables to a complete beginner.",
-    "Loops": "Teach me Python for loops with a simple example.",
-    "Functions": "What is a Python function and why do we use it?",
-    "Decorators": "Explain Python decorators with an example.",
-    "GIL": "Explain Python's Global Interpreter Lock.",
-    "Debugging": "Help me understand how to debug Python errors.",
-}
-
-GUIDED_PROMPTS = {
-    "📚 Learn a Topic": (
-        "Teach me Python [topic] at my current level. Start with a clear "
-        "explanation, show a small example, then give me one practice question."
-    ),
-    "🔍 Explain My Code": (
-        "Explain this Python code step by step. Tell me what each important "
-        "part does and suggest one improvement if appropriate:\n\n"
-        "```python\n# Paste your Python code here\n```"
-    ),
-    "🐞 Debug My Code": (
-        "Help me debug this Python code. Identify the likely cause, show the "
-        "smallest safe fix, explain why it works, and suggest how to avoid the "
-        "error next time.\n\n```python\n# Paste code and traceback here\n```"
-    ),
-    "🧠 Quiz Me": (
-        "Quiz me on Python [topic] at my current level. Ask one question at a "
-        "time, wait for my answer, then explain the answer before continuing."
-    ),
-    "🛠️ Practice Challenge": (
-        "Give me a small, practical Python coding challenge for my current level. "
-        "State the requirements clearly, provide one hint, and wait for my solution."
-    ),
-}
-
 
 # ============================================================
 # Tutor request

@@ -29,9 +29,12 @@ language model stays focused, consistent, and safe over a long conversation.
 
 ```
 app.py                 Streamlit UI and request orchestration
+api.py                 FastAPI server for the web frontend
+web/                   Web frontend (HTML, CSS, JS; no build step)
 pylumo/
   config.py            Settings loaded from the environment
   prompts.py           System, memory, and summary prompts
+  learning.py          Levels, learning modes and quick topics (shared by both UIs)
   groq_client.py       Groq calls with retry/backoff and API status
   memory.py            Pure memory logic: load, save, summarize (no Streamlit)
   session.py           Streamlit session-state glue
@@ -43,6 +46,34 @@ tests/                 pytest suite
 unit-testable. Checkpoints are written atomically (temp file, fsync, rename) and
 validated on every load, and conversation ids are sanitized before being used as
 folder names.
+
+## Web app
+
+Besides the Streamlit UI, PyLumo has a web frontend (`web/`) served by a small
+FastAPI server (`api.py`). It uses the same prompts, rolling memory and Groq
+client as the Streamlit app.
+
+```bash
+uvicorn api:app --reload
+# open http://127.0.0.1:8000
+```
+
+What the web app adds:
+
+- **Chat history** in the sidebar, kept in your browser, with a new chat (`Ctrl K`) and delete.
+- **Memory meter:** five lamps fill as you chat; at five exchanges PyLumo condenses them into its summary, which you can open and read.
+- **Learning modes and levels:** pick a mode and its prompt template drops into the box with `[topic]` selected, ready to replace.
+- **Readable answers:** Markdown, tables and Python syntax highlighting, with a copy button on every code block.
+- **Edit a question or ask again** for any exchange that has not been condensed into memory yet.
+- **Clear errors:** rate limits and server problems appear above the box with a *Try again* button, and your question is never lost.
+- Slash commands (`/clear`, `/new`, `/help`), light and dark themes, and a mobile layout.
+
+| Endpoint | Description |
+| --- | --- |
+| `GET /api/health` | Server status and whether `GROQ_API_KEY` is set |
+| `GET /api/config` | Levels, learning modes, quick topics and defaults |
+| `POST /api/chat` | Answer the latest question; returns the reply and the memory state |
+| `DELETE /api/conversations/{id}` | Delete a conversation's memory checkpoint |
 
 ## Getting started
 
