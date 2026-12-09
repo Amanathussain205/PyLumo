@@ -76,6 +76,8 @@ What the web app adds:
 | `POST /api/auth/signup` | Create an account (`name`, `email`, `password`) |
 | `POST /api/auth/login` | Log in with email and password |
 | `POST /api/auth/google` | Log in with a Google ID token (`credential`) |
+| `POST /api/auth/forgot-password` | Email a one-time reset link (`email`) |
+| `POST /api/auth/reset-password` | Set a new password from that link (`token`, `password`) |
 | `GET /api/auth/me` | The logged-in user |
 | `POST /api/chat` | Answer the latest question; returns the reply and the memory state |
 | `GET /api/conversations` | Your saved chats |
@@ -97,6 +99,14 @@ Accounts, chats and memory summaries live in a database. Set these in `.env`
 | `JWT_SECRET` | Yes on Vercel | Long random string that signs login tokens: `python -c "import secrets; print(secrets.token_urlsafe(48))"` |
 | `GOOGLE_CLIENT_ID` | No | Turns on "Continue with Google" |
 | `JWT_EXPIRE_DAYS` | No | How long a login lasts, default 7 |
+| `RESEND_API_KEY` | For reset emails | API key from resend.com. Without it, the reset link is only written to the server log |
+| `EMAIL_FROM` | No | Sender, e.g. `PyLumo <no-reply@yourdomain.com>`. The default `onboarding@resend.dev` only delivers to your own Resend account email |
+| `APP_URL` | No | Public address used in reset links. On Vercel the production address is used automatically |
+
+Reset links last 30 minutes and work once; a reset logs you out on every other
+device. After 5 wrong passwords for one email (or 30 from one IP address) in 15
+minutes, logins are paused for a while. Reset emails are limited to 3 per
+address per hour, sign-ups to 10 per IP address per hour.
 
 The Streamlit app does not use accounts; it still keeps memory in `memory/`.
 

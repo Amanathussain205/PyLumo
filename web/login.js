@@ -1,8 +1,14 @@
 /* =========================================================
-   Login / sign-up page.
-   Talks to the API's /auth routes, saves the access token in
+   Login / sign-up / forgot-password page.
+   Talks to the API's auth routes, saves the access token in
    localStorage, then sends the user to the app.
    Settings come from data-* attributes on <body>.
+
+   Screens ("modes"):
+     login   email + password
+     signup  name + email + password
+     forgot  email only; the server emails a reset link
+     reset   new password; opened from that link (?reset=<token>)
    ========================================================= */
 (() => {
   "use strict";
@@ -37,56 +43,95 @@
   const API = apiBase();
   const AUTH = API + cfg.authPath;
 
+  // The reset link carries a one-time token. Read it, then hide it from the
+  // address bar so it doesn't linger in history or get shared by accident.
+  const params = new URLSearchParams(location.search);
+  const resetToken = params.get("reset");
+  if (resetToken) history.replaceState(null, "", location.pathname);
+
   // Already logged in? Check the token is still good, then skip this page.
   const existing = store.get(cfg.tokenKey);
-  if (existing) {
+  if (existing && !resetToken) {
     fetch(AUTH + "/me", { headers: { Authorization: `Bearer ${existing}` } })
       .then(r => { if (r.ok) location.replace(cfg.home); else store.del(cfg.tokenKey); })
       .catch(() => {});
   }
 
   // ---------------------------------------------------------
-  // Log in / sign up switch
+  // Screens
   // ---------------------------------------------------------
-
-  let mode = new URLSearchParams(location.search).get("mode") === "signup" ? "signup" : "login";
 
   const TEXT = {
     login: {
       title: "Welcome back", sub: "Log in to pick up where you left off.",
-      submit: "Log in", switch: ["New here?", "Create an account", "signup"],
-      pwAuto: "current-password",
+      submit: "Log in", busy: "Logging in…",
+      switch: ["New here?", "Create an account", "signup"],
     },
     signup: {
       title: "Create your account", sub: "It takes a few seconds, and it's free.",
-      submit: "Create account", switch: ["Already have an account?", "Log in", "login"],
-      pwAuto: "new-password",
+      submit: "Create account", busy: "Creating account…",
+      switch: ["Already have an account?", "Log in", "login"],
+    },
+    forgot: {
+      title: "Forgot your password?", sub: "Enter your email and we'll send you a link to choose a new one.",
+      submit: "Send reset link", busy: "Sending…",
+      switch: ["Remembered it?", "Back to log in", "login"],
+    },
+    reset: {
+      title: "Choose a new password", sub: "After this, you'll be logged in here and logged out everywhere else.",
+      submit: "Save new password", busy: "Saving…",
+      switch: ["Changed your mind?", "Back to log in", "login"],
     },
   };
+
+  let mode = resetToken ? "reset" : params.get("mode") === "signup" ? "signup" : "login";
+  let googleClientId = null;
+  let googleReady = false;
 
   function setMode(next) {
     mode = next;
     const t = TEXT[mode];
+    const tabbed = mode === "login" || mode === "signup";
     $("#authTitle").textContent = t.title;
     $("#authSub").textContent = t.sub;
     $("#authSubmit").textContent = t.submit;
+    $("#authSubmit").disabled = false;
+
+    $(".auth-tabs").hidden = !tabbed;
     $("#nameField").hidden = mode !== "signup";
-    $("#pwHint").hidden = mode !== "signup";
-    $("#password").autocomplete = t.pwAuto;
+    $("#emailField").hidden = mode === "reset";
+    $("#passwordField").hidden = mode === "forgot";
+    $("#forgotRow").hidden = mode !== "login";
+    $("#pwHint").hidden = !(mode === "signup" || mode === "reset");
+    $("#pwLabel").textContent = mode === "reset" ? "New password" : "Password";
+    $("#password").autocomplete = mode === "login" ? "current-password" : "new-password";
+    $("#authForm").hidden = false;
+    $("#authDone").hidden = true;
+
     document.querySelectorAll(".auth-tabs [data-mode]").forEach(tab =>
       tab.setAttribute("aria-selected", String(tab.dataset.mode === mode)));
+
     const sw = $("#authSwitch");
     sw.replaceChildren(document.createTextNode(t.switch[0] + " "));
     const b = document.createElement("button");
     b.type = "button"; b.className = "link-btn"; b.dataset.mode = t.switch[2]; b.textContent = t.switch[1];
     sw.append(b);
+
     showError("");
+    $("#googleArea").hidden = !(googleReady && tabbed);
     renderGoogleButton();
   }
 
+  function focusFirst() {
+    const first = mode === "signup" ? "#name" : mode === "reset" ? "#password" : "#email";
+    $(first).focus();
+  }
+
   document.addEventListener("click", e => {
-    const target = e.target.closest("[data-mode]");
-    if (target && target.tagName === "BUTTON") { setMode(target.dataset.mode); $("#email").focus(); }
+    const target = e.target.closest("button[data-mode]");
+    if (!target) return;
+    setMode(target.dataset.mode);
+    focusFirst();
   });
 
   $("#pwToggle").addEventListener("click", () => {
@@ -135,24 +180,38 @@
   function busy(on) {
     const b = $("#authSubmit");
     b.disabled = on;
-    b.textContent = on ? (mode === "signup" ? "Creating account…" : "Logging in…") : TEXT[mode].submit;
+    b.textContent = on ? TEXT[mode].busy : TEXT[mode].submit;
+  }
+
+  function showDone(message) {
+    $("#authForm").hidden = true;
+    $("#googleArea").hidden = true;
+    $("#authDoneText").textContent = message;
+    $("#authDone").hidden = false;
   }
 
   $("#authForm").addEventListener("submit", async e => {
     e.preventDefault();
     const email = $("#email").value.trim();
     const password = $("#password").value;
-    if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)) { showError("Please enter a valid email address."); $("#email").focus(); return; }
-    if (mode === "signup" && password.length < 8) { showError("Password must be at least 8 characters."); $("#password").focus(); return; }
-    if (!password) { showError("Please enter your password."); $("#password").focus(); return; }
+
+    if (mode !== "reset" && !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)) {
+      showError("Please enter a valid email address."); $("#email").focus(); return;
+    }
+    if (mode !== "forgot") {
+      if (!password) { showError("Please enter your password."); $("#password").focus(); return; }
+      if ((mode === "signup" || mode === "reset") && password.length < 8) {
+        showError("Password must be at least 8 characters."); $("#password").focus(); return;
+      }
+    }
 
     showError("");
     busy(true);
     try {
-      const body = mode === "signup"
-        ? { name: $("#name").value.trim(), email, password }
-        : { email, password };
-      finish(await post(mode === "signup" ? "/signup" : "/login", body));
+      if (mode === "signup") finish(await post("/signup", { name: $("#name").value.trim(), email, password }));
+      else if (mode === "login") finish(await post("/login", { email, password }));
+      else if (mode === "reset") finish(await post("/reset-password", { token: resetToken, password }));
+      else showDone((await post("/forgot-password", { email })).message);
     } catch (err) {
       showError(err.message);
       busy(false);
@@ -163,10 +222,8 @@
   // Google sign-in (only shown if the server has a client id)
   // ---------------------------------------------------------
 
-  let googleClientId = null;
-
   function renderGoogleButton() {
-    if (!googleClientId || !window.google?.accounts?.id) return;
+    if (!googleReady || $("#googleArea").hidden) return;
     const holder = $("#googleButton");
     holder.replaceChildren();
     const dark = document.documentElement.dataset.theme === "dark";
@@ -189,7 +246,8 @@
         catch (err) { showError(err.message); }
       },
     });
-    $("#googleArea").hidden = false;
+    googleReady = true;
+    $("#googleArea").hidden = !(mode === "login" || mode === "signup");
     renderGoogleButton();
   }
 
@@ -202,11 +260,7 @@
   // Start
   // ---------------------------------------------------------
 
-  if (new URLSearchParams(location.search).has("expired")) {
-    setMode(mode);
-    showError("Your session ended. Please log in again.");
-  } else {
-    setMode(mode);
-  }
-  $("#email").focus();
+  setMode(mode);
+  if (params.has("expired")) showError("Your session ended. Please log in again.");
+  focusFirst();
 })();

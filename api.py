@@ -25,7 +25,7 @@ from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field
 from sqlalchemy.orm import Session
 
-from pylumo.auth import get_current_user, router as auth_router
+from pylumo.auth import add_missing_columns, get_current_user, router as auth_router
 
 from pylumo.config import (
     API_KEY,
@@ -73,6 +73,9 @@ set_status_hooks(
     on_error=lambda _details: None,  # already logged by record_api_error()
     on_notice=lambda text: LOGGER.info(text),
 )
+
+# New columns on the users table (e.g. token_version)
+add_missing_columns()
 
 # Memory checkpoints go to the database, not the (temporary) disk.
 use_storage(DatabaseMemoryStorage())

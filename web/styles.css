@@ -613,6 +613,18 @@ svg { fill: none; stroke: currentColor; stroke-width: 1.9; stroke-linecap: round
   .auth-main { place-items: start center; padding-top: 1.5rem; }
 }
 
+.auth-forgot { margin: -.55rem 0 .7rem; text-align: right; }
+.link-btn.quiet { font-weight: 600; font-size: .88rem; color: var(--ink-soft); text-decoration-thickness: 1px; }
+.link-btn.quiet:hover { color: var(--ink); }
+.auth-done { text-align: center; padding: .4rem 0 .2rem; }
+.auth-done-icon {
+  display: inline-grid; place-items: center; width: 56px; height: 56px; border-radius: 50%;
+  background: color-mix(in srgb, var(--lamp) 30%, transparent); color: var(--ink); margin-bottom: .6rem;
+}
+.auth-done-icon svg { width: 26px; height: 26px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+.auth-done p { margin: 0 0 .5rem; }
+.auth-done-note { color: var(--ink-faint); font-size: .88rem; }
+
 /* ---------- Account row in the sidebar ---------- */
 
 .account {
