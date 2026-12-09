@@ -11,9 +11,9 @@
   <link href="https://fonts.googleapis.com/css2?family=Figtree:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;600&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="styles.css">
   <script>
-    // Not logged in? Go to the login page before anything draws.
+    // Not logged in? Show the landing page before anything draws.
     try {
-      if (!localStorage.getItem("pylumo.token")) location.replace("login.html");
+      if (!localStorage.getItem("pylumo.token")) location.replace("welcome.html");
     } catch (e) {}
     try {
       const t = localStorage.getItem("pylumo.theme");

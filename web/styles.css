@@ -543,7 +543,7 @@ svg { fill: none; stroke: currentColor; stroke-width: 1.9; stroke-linecap: round
   background-image: radial-gradient(90% 55% at 15% 0%, rgba(242, 177, 60, .2), transparent 62%);
   padding: 2rem clamp(1.5rem, 4vw, 3.2rem); display: flex; flex-direction: column; gap: 2rem;
 }
-.auth-side .brand { padding: 0; }
+.auth-side .brand { padding: 0; color: inherit; text-decoration: none; width: fit-content; }
 .auth-pitch { margin: auto 0; max-width: 470px; }
 .auth-pitch h1 {
   margin: 0 0 1.6rem; font-size: clamp(1.9rem, 3.2vw, 2.6rem); line-height: 1.12; letter-spacing: -.03em; font-weight: 800;

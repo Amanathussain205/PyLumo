@@ -1,0 +1,193 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>PyLumo · A patient AI tutor that makes Python click</title>
+  <meta name="description" content="PyLumo is an AI Python tutor that teaches at your level, explains and debugs your own code, quizzes you, and remembers where you left off.">
+  <meta property="og:title" content="PyLumo · Making Python click">
+  <meta property="og:description" content="A patient AI Python tutor that teaches at your level and remembers where you left off.">
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='9' fill='%230F2E2B'/%3E%3Ccircle cx='16' cy='15' r='7' fill='%23F2B13C'/%3E%3Crect x='12' y='23' width='8' height='3' rx='1.5' fill='%23F2B13C'/%3E%3C/svg%3E">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Figtree:wght@400;500;600;700&family=Instrument+Serif:ital@0;1&family=JetBrains+Mono:wght@400;600&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="welcome.css">
+  <script>document.documentElement.classList.add("js");</script>
+</head>
+<body>
+  <a class="skip" href="#main">Skip to content</a>
+
+  <!-- ============ Navigation ============ -->
+  <header class="nav" id="nav">
+    <a class="brand" href="#top" aria-label="PyLumo home">
+      <span class="lamp" aria-hidden="true"><span class="lamp-glow"></span></span>
+      <span class="brand-name">PyLumo</span>
+    </a>
+    <nav class="nav-links" aria-label="Sections">
+      <a href="#how">How it works</a>
+      <a href="#modes">Modes</a>
+      <a href="#memory">Memory</a>
+    </nav>
+    <div class="nav-actions">
+      <a class="nav-login" href="login.html" data-guest>Log in</a>
+      <a class="pill pill-glass" href="login.html?mode=signup" data-cta>Start learning</a>
+    </div>
+  </header>
+
+  <main id="main">
+    <!-- ============ Hero (Rocket CTA layout) ============ -->
+    <section class="hero" id="top">
+      <div class="hero-sky" aria-hidden="true"><span class="star-field"></span></div>
+
+      <div class="hero-copy">
+        <p class="eyebrow reveal">An AI tutor for Python</p>
+        <h1 class="reveal" style="--d: .08s">Python that finally <em>clicks.</em></h1>
+        <p class="lead reveal" style="--d: .16s">
+          PyLumo is a patient tutor that teaches at your level, explains your own code line by line,
+          and remembers what you've covered, so every session picks up where you left off.
+        </p>
+        <div class="hero-actions reveal" style="--d: .24s">
+          <a class="pill pill-lamp" href="login.html?mode=signup" data-cta>
+            <span class="roll" data-text="Start learning, it's free">Start learning, it's free</span>
+          </a>
+          <a class="pill pill-ghost" href="login.html" data-guest>I have an account</a>
+        </div>
+        <ul class="hero-points reveal" style="--d: .32s">
+          <li>Beginner to advanced</li>
+          <li>Explain · debug · quiz</li>
+          <li>Free to use</li>
+        </ul>
+      </div>
+
+      <!-- App preview: drifts up as you scroll -->
+      <div class="mock-wrap" id="mockWrap" aria-hidden="true">
+        <div class="mock glass">
+          <div class="mock-chat">
+            <div class="mock-chat-head">
+              <span class="lamp small"><span class="lamp-glow"></span></span>
+              <div><strong>PyLumo</strong><small>Beginner · Debug my code</small></div>
+            </div>
+            <div class="mock-msgs" id="mockMsgs">
+              <div class="m bot">Hi! Paste some code or ask anything. What are we working on?</div>
+              <div class="m you">My loop prints 0 five times. Why?</div>
+              <div class="m bot" id="mockAnswer"
+                   data-text="You print total, but you only ever change count. Add each number to total inside the loop:"></div>
+              <pre class="m-code" id="mockCode"><span class="k">for</span> n <span class="k">in</span> <span class="f">range</span>(<span class="n">5</span>):
+    total += n   <span class="c"># ← the fix</span>
+<span class="f">print</span>(total)  <span class="c"># 10</span></pre>
+            </div>
+            <div class="mock-input glass"><span>Ask about Python…</span><i>↑</i></div>
+          </div>
+
+          <div class="mock-lesson">
+            <div class="lesson-glow"></div>
+            <div class="lesson-rays"></div>
+            <div class="lesson-top">
+              <span class="lesson-tag">Lesson</span>
+              <span class="lesson-dots"><i class="on"></i><i class="on"></i><i class="on"></i><i></i><i></i></span>
+            </div>
+            <div class="lesson-body">
+              <h3>Loops, <em>explained</em></h3>
+              <p>One small idea, one example, then a question for you.</p>
+              <div class="lesson-code"><span class="k">for</span> step <span class="k">in</span> lesson:<br>&nbsp;&nbsp;&nbsp;&nbsp;understand(step)</div>
+              <span class="pill pill-glass tiny">Try a practice question</span>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Foreground hills: in front of the preview, moving faster -->
+      <svg class="hills" id="hills" viewBox="0 0 1440 320" preserveAspectRatio="none" aria-hidden="true">
+        <path class="h1" d="M0 190 C 120 150 220 160 330 130 C 450 98 560 150 690 140 C 820 128 900 80 1030 92 C 1160 104 1260 150 1440 120 L1440 320 L0 320 Z"/>
+        <path class="h2" d="M0 236 C 160 200 260 222 400 204 C 560 184 650 230 800 218 C 960 206 1070 170 1220 186 C 1320 196 1380 214 1440 206 L1440 320 L0 320 Z"/>
+        <g class="pines">
+          <path d="M120 214 l14 -40 l14 40 z M136 222 l18 -54 l18 54 z M1240 190 l13 -38 l13 38 z M1262 200 l17 -50 l17 50 z M1290 204 l11 -30 l11 30 z M610 226 l12 -34 l12 34 z"/>
+        </g>
+        <path class="h3" d="M0 276 C 200 250 330 268 520 258 C 700 248 820 272 1000 264 C 1180 256 1300 240 1440 252 L1440 320 L0 320 Z"/>
+      </svg>
+    </section>
+
+    <!-- ============ How it works ============ -->
+    <section class="band" id="how">
+      <div class="wrap">
+        <p class="eyebrow reveal">How it works</p>
+        <h2 class="reveal">Like a tutor sitting next to you, <em>not a search engine.</em></h2>
+        <ol class="steps">
+          <li class="step reveal" style="--d: .05s">
+            <span class="step-n">1</span>
+            <h3>Pick your level</h3>
+            <p>Beginner, intermediate or advanced. Explanations, examples and questions change to match.</p>
+          </li>
+          <li class="step reveal" style="--d: .12s">
+            <span class="step-n">2</span>
+            <h3>Ask, or paste your code</h3>
+            <p>Ask about any topic, or paste code you're stuck on and get it explained or fixed step by step.</p>
+          </li>
+          <li class="step reveal" style="--d: .19s">
+            <span class="step-n">3</span>
+            <h3>Practise and come back</h3>
+            <p>Answer quiz questions and small challenges. Your chats are saved to your account, on any device.</p>
+          </li>
+        </ol>
+      </div>
+    </section>
+
+    <!-- ============ Modes ============ -->
+    <section class="band band-dark" id="modes">
+      <div class="wrap">
+        <p class="eyebrow reveal">Five ways to learn</p>
+        <h2 class="reveal">Choose how you want to <em>learn today.</em></h2>
+        <div class="modes">
+          <article class="mode glass reveal" style="--d: .04s"><span class="emoji">📚</span><h3>Learn a topic</h3><p>A short lesson, one example, then a practice question.</p></article>
+          <article class="mode glass reveal" style="--d: .09s"><span class="emoji">🔍</span><h3>Explain my code</h3><p>Paste code and get a step-by-step walkthrough.</p></article>
+          <article class="mode glass reveal" style="--d: .14s"><span class="emoji">🐞</span><h3>Debug my code</h3><p>Find the cause of an error and the smallest safe fix.</p></article>
+          <article class="mode glass reveal" style="--d: .19s"><span class="emoji">🧠</span><h3>Quiz me</h3><p>One question at a time, with an explanation after each answer.</p></article>
+          <article class="mode glass reveal" style="--d: .24s"><span class="emoji">🛠️</span><h3>Practice challenge</h3><p>A small coding task with one hint, and feedback on your solution.</p></article>
+        </div>
+      </div>
+    </section>
+
+    <!-- ============ Memory ============ -->
+    <section class="band" id="memory">
+      <div class="wrap split">
+        <div>
+          <p class="eyebrow reveal">Rolling memory</p>
+          <h2 class="reveal">It remembers, <em>so you don't repeat yourself.</em></h2>
+          <p class="body reveal" style="--d: .1s">
+            Every five exchanges, PyLumo writes a short summary of what you've learned and where you struggled.
+            It reads that summary with your newest messages, so long chats stay fast and on track.
+            You can open the summary and read it any time.
+          </p>
+        </div>
+        <div class="memory-card glass reveal" style="--d: .15s" aria-hidden="true">
+          <div class="memory-dots" id="memoryDots"><i></i><i></i><i></i><i></i><i></i></div>
+          <p class="memory-label" id="memoryLabel">Exchange 0 of 5</p>
+          <div class="memory-summary" id="memorySummary">
+            <strong>What PyLumo remembers</strong>
+            <p>Learning <b>for loops</b> at beginner level. Understands <b>range()</b>. Mixed up a counter and a total; fixed it. Next: <b>while loops</b>.</p>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ============ Final call to action ============ -->
+    <section class="final" id="start">
+      <div class="final-glow" aria-hidden="true"></div>
+      <div class="wrap">
+        <h2 class="reveal">Turn on the lamp. <em>Start with one question.</em></h2>
+        <p class="reveal" style="--d: .08s">Free to use. Sign up with email or Google in a few seconds.</p>
+        <a class="pill pill-lamp reveal" style="--d: .16s" href="login.html?mode=signup" data-cta>
+          <span class="roll" data-text="Start learning, it's free">Start learning, it's free</span>
+        </a>
+      </div>
+    </section>
+  </main>
+
+  <footer class="foot">
+    <span class="brand small"><span class="lamp small" aria-hidden="true"><span class="lamp-glow"></span></span>PyLumo</span>
+    <span>Built by Amanat Hussain · <a href="https://github.com/Amanathussain205/PyLumo" target="_blank" rel="noopener">Source on GitHub</a></span>
+  </footer>
+
+  <script src="welcome.js"></script>
+</body>
+</html>
