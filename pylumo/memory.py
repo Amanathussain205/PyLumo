@@ -30,6 +30,21 @@ BATCH_SIZE = SUMMARY_EVERY_TURNS * 2  # messages per summary batch (user + tutor
 _CONVERSATION_ID = re.compile(r"[A-Za-z0-9_-]{1,64}")
 
 
+# Where checkpoints live. None means files under MEMORY_DIR (Streamlit app,
+# tests). The web API swaps in database storage with use_storage(), because
+# Vercel wipes its disk between requests.
+_storage = None
+
+
+def use_storage(storage) -> None:
+    """Keep checkpoints somewhere else than files.
+
+    ``storage`` needs read(id) -> str | None, write(id, text) and delete(id).
+    """
+    global _storage
+    _storage = storage
+
+
 class MemoryUpdateError(RuntimeError):
     """The compact context could not be safely loaded or updated."""
 
@@ -66,7 +81,14 @@ def load_memory(
     silently resend the whole chat.
     """
     try:
-        data = json.loads(memory_file(conversation_id).read_text(encoding="utf-8"))
+        if _storage is not None:
+            _check_conversation_id(conversation_id)
+            text = _storage.read(conversation_id)
+            if text is None:
+                raise FileNotFoundError(conversation_id)
+        else:
+            text = memory_file(conversation_id).read_text(encoding="utf-8")
+        data = json.loads(text)
     except FileNotFoundError as exc:
         if known_covered:
             raise MemoryUpdateError(
@@ -105,8 +127,7 @@ def load_memory(
 
 def save_memory(conversation_id: str, summary: str, covered_messages: int) -> None:
     """Replace the checkpoint atomically (write temp file, fsync, rename)."""
-    path = memory_file(conversation_id)
-    path.parent.mkdir(parents=True, exist_ok=True)
+    _check_conversation_id(conversation_id)
     payload = {
         "schema_version": SCHEMA_VERSION,
         "conversation_id": conversation_id,
@@ -115,6 +136,11 @@ def save_memory(conversation_id: str, summary: str, covered_messages: int) -> No
         "summarized_turns": covered_messages // 2,
         "summary": summary,
     }
+    if _storage is not None:
+        _storage.write(conversation_id, json.dumps(payload, ensure_ascii=False))
+        return
+    path = memory_file(conversation_id)
+    path.parent.mkdir(parents=True, exist_ok=True)
     temporary_path = None
     try:
         with tempfile.NamedTemporaryFile(
@@ -133,6 +159,13 @@ def save_memory(conversation_id: str, summary: str, covered_messages: int) -> No
 
 def delete_memory(conversation_id: str) -> bool:
     """Delete the checkpoint. Returns False if the file could not be removed."""
+    if _storage is not None:
+        _check_conversation_id(conversation_id)
+        try:
+            _storage.delete(conversation_id)
+        except Exception:
+            return False
+        return True
     path = memory_file(conversation_id)
     try:
         path.unlink(missing_ok=True)

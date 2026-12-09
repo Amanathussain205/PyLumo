@@ -11,3 +11,4 @@ venv/
 memory/
 
 .streamlit/secrets.toml
+pylumo.db

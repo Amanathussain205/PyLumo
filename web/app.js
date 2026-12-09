@@ -1,7 +1,7 @@
 /* =========================================================
    PyLumo — web frontend
-   Talks to api.py. Chats are kept in this browser (localStorage);
-   rolling memory checkpoints live on the server under memory/.
+   Talks to api.py. You log in first (login.html); your chats are saved
+   to your account on the server and cached in this browser.
    ========================================================= */
 (() => {
   "use strict";
@@ -68,6 +68,23 @@
     set(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch { /* full or private */ } },
   };
 
+  // ---------------------------------------------------------
+  // Account (token and profile saved by login.html)
+  // ---------------------------------------------------------
+
+  const TOKEN_KEY = "pylumo.token";
+  const USER_KEY = "pylumo.user";
+  const token = () => { try { return localStorage.getItem(TOKEN_KEY) || ""; } catch { return ""; } };
+  let user = store.get(USER_KEY, null);
+  // Each account gets its own cache, so two people on one browser never mix.
+  const CHATS_KEY = `pylumo.chats.${user?.id ?? "anon"}`;
+  const ACTIVE_KEY = `pylumo.active.${user?.id ?? "anon"}`;
+
+  function logout({ expired = false } = {}) {
+    try { localStorage.removeItem(TOKEN_KEY); localStorage.removeItem(USER_KEY); } catch { /* ignore */ }
+    location.replace(expired ? "login.html?expired=1" : "login.html");
+  }
+
   const newId = () => (crypto.randomUUID ? crypto.randomUUID().replace(/-/g, "") :
     Array.from(crypto.getRandomValues(new Uint8Array(16)), b => b.toString(16).padStart(2, "0")).join(""));
 
@@ -78,8 +95,8 @@
 
   const state = {
     config: FALLBACK,
-    chats: store.get("pylumo.chats", []),
-    activeId: store.get("pylumo.active", null),
+    chats: store.get(CHATS_KEY, []),
+    activeId: store.get(ACTIVE_KEY, null),
     settings: Object.assign({ level: "Beginner", temperature: null, maxTokens: null, api: "" }, store.get("pylumo.settings", {})),
     server: "connecting",     // connecting | ok | nokey | down
     busy: false,
@@ -105,8 +122,9 @@
       .filter(c => c.messages.length || c.id === state.activeId)
       .sort((a, b) => b.updatedAt - a.updatedAt)
       .slice(0, 60);
-    store.set("pylumo.chats", state.chats);
-    store.set("pylumo.active", state.activeId);
+    store.set(CHATS_KEY, state.chats);
+    store.set(ACTIVE_KEY, state.activeId);
+    scheduleSync();
   }
   const saveSettings = () => store.set("pylumo.settings", state.settings);
 
@@ -123,14 +141,20 @@
   async function api(path, { method = "GET", body } = {}) {
     let res;
     try {
+      const headers = { Authorization: `Bearer ${token()}` };
+      if (body) headers["Content-Type"] = "application/json";
       res = await fetch(apiBase() + path, {
         method,
-        headers: body ? { "Content-Type": "application/json" } : undefined,
+        headers,
         body: body ? JSON.stringify(body) : undefined,
       });
     } catch {
       setServer("down");
       throw new Error(`Can't reach the PyLumo server at ${apiBase()}. Start it with: uvicorn api:app --reload`);
+    }
+    if (res.status === 401) {
+      logout({ expired: true });
+      throw new Error("Please log in again.");
     }
     const data = await res.json().catch(() => ({}));
     if (!res.ok) {
@@ -144,6 +168,67 @@
     }
     return data;
   }
+
+  // ---------------------------------------------------------
+  // Saving chats to the account
+  // ---------------------------------------------------------
+
+  const synced = new Map();   // chat id -> JSON last saved on the server
+  let syncTimer = null;
+
+  function scheduleSync() {
+    clearTimeout(syncTimer);
+    syncTimer = setTimeout(syncChats, 700);
+  }
+
+  async function syncChats() {
+    for (const c of state.chats) {
+      if (!c.messages.length) continue;
+      const json = JSON.stringify(c);
+      if (synced.get(c.id) === json) continue;
+      try {
+        await api(`/api/conversations/${encodeURIComponent(c.id)}`, { method: "PUT", body: c });
+        synced.set(c.id, json);
+      } catch {
+        return; // offline or server error: the next save() tries again
+      }
+    }
+  }
+
+  async function loadChats() {
+    let server;
+    try { server = (await api("/api/conversations")).chats; } catch { return; }
+    const serverIds = new Set(server.map(c => c.id));
+    for (const c of server) synced.set(c.id, JSON.stringify(c));
+
+    // Chats saved in this browser before accounts existed: move them in once.
+    const legacy = store.get("pylumo.chats", null);
+    const moved = Array.isArray(legacy)
+      ? legacy.filter(c => c && c.id && c.messages?.length && !serverIds.has(c.id))
+          // their old memory files are gone, so memory starts over
+          .map(c => ({ ...c, summarized: 0, summary: "" }))
+      : [];
+    try { localStorage.removeItem("pylumo.chats"); localStorage.removeItem("pylumo.active"); } catch { /* ignore */ }
+
+    // Chats only this browser has (e.g. made while offline) are kept too.
+    const localOnly = state.chats.filter(c => c.messages.length && !serverIds.has(c.id) && !moved.some(m => m.id === c.id));
+    const blank = state.chats.filter(c => !c.messages.length);
+    state.chats = [...blank, ...server.map(c => ({ ...blankChat(), ...c })), ...localOnly, ...moved];
+    if (!state.chats.some(c => c.id === state.activeId)) state.activeId = null;
+    if (!state.busy) { chat(); save(); renderAll(); }
+    if (moved.length) toast(`Moved ${moved.length} chat${moved.length === 1 ? "" : "s"} from this browser into your account.`);
+  }
+
+  function paintAccount() {
+    const name = user?.name || user?.email || "";
+    $("#accountAvatar").textContent = (name.trim()[0] || "?").toUpperCase();
+    $("#accountName").textContent = user?.name || "Your account";
+    $("#accountEmail").textContent = user?.email || "";
+  }
+  $("#logoutBtn").addEventListener("click", () => {
+    confirmBox("Log out of PyLumo?", "Your chats stay saved in your account.", () => logout());
+    $("#confirmYes").textContent = "Log out";
+  });
 
   async function connect() {
     setServer("connecting");
@@ -521,6 +606,8 @@
   }
 
   async function forgetMemory(id) {
+    clearTimeout(syncTimer);
+    synced.delete(id);
     try { await api(`/api/conversations/${encodeURIComponent(id)}`, { method: "DELETE" }); } catch { /* offline: nothing to delete */ }
   }
 
@@ -547,9 +634,9 @@
   }
 
   function deleteChat(c) {
-    confirmBox(`Delete “${c.title || "Untitled chat"}”?`, "This removes the chat from this browser and its saved memory from the server.", async () => {
-      await forgetMemory(c.id);
+    confirmBox(`Delete “${c.title || "Untitled chat"}”?`, "This removes the chat and its memory from your account.", async () => {
       state.chats = state.chats.filter(x => x !== c);
+      await forgetMemory(c.id);
       if (state.activeId === c.id) state.activeId = null;
       save(); renderAll();
       toast("Chat deleted.");
@@ -740,6 +827,7 @@
     $("#confirmTitle").textContent = title;
     $("#confirmText").textContent = text;
     confirmAction = action;
+    $("#confirmYes").textContent = "Delete";
     confirmDialog.showModal();
     $("#confirmNo").focus();
   }
@@ -793,7 +881,14 @@
 
   chat();
   save();
+  paintAccount();
   renderAll();
   connect();
+  loadChats();
+  api("/api/auth/me").then(u => {
+    user = u;
+    store.set(USER_KEY, u);
+    paintAccount();
+  }).catch(() => { /* api() already handled 401 / offline */ });
   input.focus();
 })();

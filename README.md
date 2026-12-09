@@ -60,7 +60,8 @@ uvicorn api:app --reload
 
 What the web app adds:
 
-- **Chat history** in the sidebar, kept in your browser, with a new chat (`Ctrl K`) and delete.
+- **Accounts:** sign up or log in with email and password, or with Google. Your chats are saved to your account, so they follow you to any device.
+- **Chat history** in the sidebar, with a new chat (`Ctrl K`) and delete.
 - **Memory meter:** five lamps fill as you chat; at five exchanges PyLumo condenses them into its summary, which you can open and read.
 - **Learning modes and levels:** pick a mode and its prompt template drops into the box with `[topic]` selected, ready to replace.
 - **Readable answers:** Markdown, tables and Python syntax highlighting, with a copy button on every code block.
@@ -72,8 +73,32 @@ What the web app adds:
 | --- | --- |
 | `GET /api/health` | Server status and whether `GROQ_API_KEY` is set |
 | `GET /api/config` | Levels, learning modes, quick topics and defaults |
+| `POST /api/auth/signup` | Create an account (`name`, `email`, `password`) |
+| `POST /api/auth/login` | Log in with email and password |
+| `POST /api/auth/google` | Log in with a Google ID token (`credential`) |
+| `GET /api/auth/me` | The logged-in user |
 | `POST /api/chat` | Answer the latest question; returns the reply and the memory state |
-| `DELETE /api/conversations/{id}` | Delete a conversation's memory checkpoint |
+| `GET /api/conversations` | Your saved chats |
+| `PUT /api/conversations/{id}` | Save one chat |
+| `DELETE /api/conversations/{id}` | Delete a chat and its memory |
+
+Everything except `health`, `config` and the auth routes needs
+`Authorization: Bearer <access_token>`. Passwords are hashed with bcrypt;
+login tokens are JWTs (valid 7 days by default).
+
+### Accounts and database
+
+Accounts, chats and memory summaries live in a database. Set these in `.env`
+(or in Vercel > Settings > Environment Variables):
+
+| Variable | Needed | What it does |
+| --- | --- | --- |
+| `DATABASE_URL` | Yes on Vercel | Neon Postgres connection string. Leave empty locally to use a SQLite file, `pylumo.db` |
+| `JWT_SECRET` | Yes on Vercel | Long random string that signs login tokens: `python -c "import secrets; print(secrets.token_urlsafe(48))"` |
+| `GOOGLE_CLIENT_ID` | No | Turns on "Continue with Google" |
+| `JWT_EXPIRE_DAYS` | No | How long a login lasts, default 7 |
+
+The Streamlit app does not use accounts; it still keeps memory in `memory/`.
 
 ## Getting started
 

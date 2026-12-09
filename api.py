@@ -7,18 +7,25 @@ Run it with:
 then open http://127.0.0.1:8000. The Streamlit app (``streamlit run app.py``)
 keeps working unchanged; both share the same prompts, memory, and Groq client.
 
-The server is stateless about chats: the browser keeps the message history and
-sends it with each question. The rolling memory checkpoint stays on disk under
-``memory/<conversation_id>/``, exactly as in the Streamlit app.
+Everyone logs in first (``/api/auth/...``). Each user's chats are saved in the
+database (Neon Postgres in production), and the rolling memory checkpoint is
+kept next to each chat, so nothing is lost when Vercel restarts the server.
 """
+
+import json
+
 
 from typing import Literal
 
-from fastapi import FastAPI, HTTPException, Request
+from fastapi import Body, Depends, FastAPI, HTTPException, Request
+from fastapi import Path as PathParam
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field
+from sqlalchemy.orm import Session
+
+from pylumo.auth import get_current_user, router as auth_router
 
 from pylumo.config import (
     API_KEY,
@@ -44,12 +51,19 @@ from pylumo.learning import (
     QUICK_PROMPTS,
     learning_context,
 )
+from pylumo.db import (
+    ConversationModel,
+    DatabaseMemoryStorage,
+    UserModel,
+    chat_data,
+    get_db,
+)
 from pylumo.memory import (
     BATCH_SIZE,
     MemoryUpdateError,
     build_tutor_messages,
-    delete_memory,
     update_memory_if_needed,
+    use_storage,
 )
 from pylumo.prompts import MEMORY_CONTEXT_INSTRUCTION, SYSTEM_PROMPT
 from pylumo.utils import valid_api_key
@@ -60,7 +74,12 @@ set_status_hooks(
     on_notice=lambda text: LOGGER.info(text),
 )
 
+# Memory checkpoints go to the database, not the (temporary) disk.
+use_storage(DatabaseMemoryStorage())
+
 CONVERSATION_ID = r"^[A-Za-z0-9_-]{1,64}$"
+MAX_CHAT_BYTES = 2_000_000  # one saved chat, as JSON
+MAX_SAVED_CHATS = 100
 MAX_MESSAGE_CHARS = 20_000
 MAX_MESSAGES = 400
 
@@ -73,9 +92,12 @@ app = FastAPI(
 app.add_middleware(
     CORSMiddleware,
     allow_origins=["*"],
-    allow_methods=["GET", "POST", "DELETE"],
+    allow_methods=["GET", "POST", "PUT", "DELETE"],
     allow_headers=["*"],
 )
+
+# Sign up, log in (email or Google) and "who am I": /api/auth/...
+app.include_router(auth_router)
 
 
 # ============================================================
@@ -195,8 +217,70 @@ def config():
     }
 
 
+# ============================================================
+# Saved chats (each user only ever sees their own)
+# ============================================================
+
+
+def own_conversation(
+    db: Session, user: UserModel, conversation_id: str, create: bool = False
+) -> ConversationModel | None:
+    """Return this user's chat; 404 if the id belongs to someone else."""
+    row = db.get(ConversationModel, conversation_id)
+    if row is not None and row.user_id != user.id:
+        raise HTTPException(status_code=404, detail="Chat not found.")
+    if row is None and create:
+        row = ConversationModel(id=conversation_id, user_id=user.id)
+        db.add(row)
+        db.commit()
+        db.refresh(row)
+    return row
+
+
+@app.get("/api/conversations")
+def list_conversations(
+    user: UserModel = Depends(get_current_user), db: Session = Depends(get_db)
+):
+    """This user's chats, newest first, exactly as the browser saved them."""
+    rows = (
+        db.query(ConversationModel)
+        .filter(ConversationModel.user_id == user.id)
+        .order_by(ConversationModel.updated_at.desc())
+        .limit(MAX_SAVED_CHATS)
+        .all()
+    )
+    chats = []
+    for row in rows:
+        data = chat_data(row)
+        if data.get("messages"):
+            chats.append({**data, "id": row.id})
+    return {"chats": chats}
+
+
+@app.put("/api/conversations/{conversation_id}")
+def save_conversation(
+    conversation_id: str = PathParam(pattern=CONVERSATION_ID),
+    chat: dict = Body(...),
+    user: UserModel = Depends(get_current_user),
+    db: Session = Depends(get_db),
+):
+    """Create or replace one chat (messages, title, feedback, mode...)."""
+    text = json.dumps({**chat, "id": conversation_id}, ensure_ascii=False)
+    if len(text.encode("utf-8")) > MAX_CHAT_BYTES:
+        raise HTTPException(status_code=413, detail="This chat is too long to save. Start a new chat.")
+    row = own_conversation(db, user, conversation_id, create=True)
+    row.data = text
+    row.title = str(chat.get("title") or "")[:200]
+    db.commit()
+    return {"saved": True}
+
+
 @app.post("/api/chat", response_model=ChatResponse)
-def chat(request: ChatRequest):
+def chat(
+    request: ChatRequest,
+    user: UserModel = Depends(get_current_user),
+    db: Session = Depends(get_db),
+):
     """Answer the latest question using summary + recent messages only.
 
     A plain ``def`` (not async): FastAPI runs it in a worker thread, so the
@@ -209,6 +293,10 @@ def chat(request: ChatRequest):
         )
     if request.mode not in ALLOWED_MODES:
         raise HTTPException(status_code=422, detail=f"Unknown learning mode: {request.mode}")
+
+    # Make sure this chat is the user's own before touching its memory.
+    own_conversation(db, user, request.conversation_id, create=True)
+    db.close()  # the Groq calls below can take a while; don't hold a connection
 
     messages = [message.model_dump() for message in request.messages]
     if messages[-1]["role"] != "user":
@@ -264,13 +352,18 @@ def chat(request: ChatRequest):
 
 
 @app.delete("/api/conversations/{conversation_id}")
-def clear_conversation(conversation_id: str):
-    """Delete a conversation's memory checkpoint (used by /clear and New chat)."""
-    try:
-        deleted = delete_memory(conversation_id)
-    except ValueError as exc:
-        raise HTTPException(status_code=422, detail=str(exc)) from exc
-    return {"deleted": deleted}
+def delete_conversation(
+    conversation_id: str,
+    user: UserModel = Depends(get_current_user),
+    db: Session = Depends(get_db),
+):
+    """Delete a chat and its memory (used by /clear and Delete chat)."""
+    row = own_conversation(db, user, conversation_id)
+    if row is None:
+        return {"deleted": False}
+    db.delete(row)
+    db.commit()
+    return {"deleted": True}
 
 
 # ============================================================

@@ -522,6 +522,114 @@ svg { fill: none; stroke: currentColor; stroke-width: 1.9; stroke-linecap: round
 .toast.error { background: var(--danger); color: #fff; }
 
 /* =========================================================
+   Login / sign-up page
+   ========================================================= */
+
+.auth-body { min-height: 100%; height: auto; }
+.auth { display: grid; grid-template-columns: minmax(340px, 1fr) minmax(0, 1.15fr); min-height: 100vh; min-height: 100dvh; }
+
+.auth-side {
+  background: var(--pine); color: var(--pine-text);
+  background-image: radial-gradient(90% 55% at 15% 0%, rgba(242, 177, 60, .2), transparent 62%);
+  padding: 2rem clamp(1.5rem, 4vw, 3.2rem); display: flex; flex-direction: column; gap: 2rem;
+}
+.auth-side .brand { padding: 0; }
+.auth-pitch { margin: auto 0; max-width: 470px; }
+.auth-pitch h1 {
+  margin: 0 0 1.6rem; font-size: clamp(1.9rem, 3.2vw, 2.6rem); line-height: 1.12; letter-spacing: -.03em; font-weight: 800;
+}
+.auth-pitch em { font-style: normal; color: var(--lamp); text-shadow: 0 0 24px rgba(242, 177, 60, .45); }
+
+.auth-code {
+  background: var(--code-bg); border: 1px solid var(--pine-3); border-radius: 14px; overflow: hidden;
+  box-shadow: 0 24px 50px -28px rgba(0, 0, 0, .8);
+}
+.auth-code-bar { display: flex; align-items: center; gap: 6px; padding: .55rem .8rem; border-bottom: 1px solid var(--pine-2); }
+.auth-code-bar i { width: 9px; height: 9px; border-radius: 50%; background: var(--pine-3); }
+.auth-code-bar span { margin-left: .4rem; font-family: var(--mono); font-size: .75rem; color: var(--pine-muted); }
+.auth-code pre {
+  margin: 0; padding: 1rem 1.1rem; font-family: var(--mono); font-size: .86rem; line-height: 1.7;
+  color: var(--code-text); white-space: pre-wrap;
+}
+.auth-code .k { color: #7BD3BF; } .auth-code .f { color: var(--lamp); }
+.auth-code .s { color: #F6C987; } .auth-code .c { color: #6E8C85; font-style: italic; }
+
+.auth-points { list-style: none; margin: 1.6rem 0 0; padding: 0; display: grid; gap: .55rem; color: var(--pine-muted); font-size: .95rem; }
+.auth-points li { display: flex; gap: .6rem; align-items: baseline; }
+.auth-points li::before {
+  content: ""; width: 7px; height: 7px; border-radius: 50%; background: var(--lamp); flex: none;
+  box-shadow: 0 0 10px 2px rgba(242, 177, 60, .45); transform: translateY(-1px);
+}
+
+.auth-main { display: grid; place-items: center; padding: 2rem 1.25rem; }
+.auth-card { width: min(410px, 100%); }
+.auth-tabs {
+  display: inline-flex; gap: 2px; padding: 3px; border-radius: 999px;
+  background: color-mix(in srgb, var(--ink) 7%, transparent);
+}
+.auth-tab {
+  border: 0; background: transparent; cursor: pointer; padding: .4rem 1rem; border-radius: 999px;
+  font-weight: 650; color: var(--ink-soft);
+}
+.auth-tab[aria-selected="true"] { background: var(--surface); color: var(--ink); box-shadow: 0 1px 4px rgba(0, 0, 0, .12); }
+[data-theme="dark"] .auth-tab[aria-selected="true"] { background: var(--pine-3); color: var(--pine-text); }
+[data-theme="dark"] .auth-submit { background: var(--lamp); color: #1b1300; }
+[data-theme="dark"] .auth-submit:hover { background: color-mix(in srgb, var(--lamp) 85%, #fff); }
+.auth-title { margin: 1.5rem 0 .25rem; font-size: 1.9rem; letter-spacing: -.03em; line-height: 1.1; }
+.auth-sub { margin: 0 0 1.5rem; color: var(--ink-soft); }
+
+.auth-google { margin-bottom: 1.1rem; }
+.auth-google #googleButton { min-height: 44px; display: flex; justify-content: center; }
+.auth-or { display: flex; align-items: center; gap: .8rem; margin-top: 1.1rem; color: var(--ink-faint); font-size: .85rem; }
+.auth-or::before, .auth-or::after { content: ""; flex: 1; height: 1px; background: var(--rule); }
+
+.field input[type="text"], .field input[type="email"], .pw-wrap input {
+  width: 100%; border: 1px solid var(--rule); background: var(--surface); border-radius: 11px;
+  padding: .7rem .8rem; outline: none;
+}
+.field input[type="text"]:focus, .field input[type="email"]:focus, .pw-wrap input:focus {
+  border-color: var(--focus); box-shadow: 0 0 0 3px color-mix(in srgb, var(--focus) 18%, transparent);
+}
+.pw-wrap { position: relative; display: block; }
+.pw-wrap input { padding-right: 4.2rem; }
+.pw-toggle {
+  position: absolute; right: .35rem; top: 50%; transform: translateY(-50%);
+  border: 0; background: transparent; cursor: pointer; padding: .35rem .55rem; border-radius: 8px;
+  font-size: .85rem; font-weight: 650; color: var(--ink-soft);
+}
+.pw-toggle:hover { background: color-mix(in srgb, var(--ink) 7%, transparent); color: var(--ink); }
+.form-error { color: var(--danger); min-height: 1.3em; margin: -.4rem 0 .6rem; font-size: .9rem; }
+.auth-submit { width: 100%; min-height: 46px; font-size: 1rem; }
+.auth-switch { margin: 1.2rem 0 0; text-align: center; color: var(--ink-soft); font-size: .95rem; }
+.link-btn {
+  border: 0; background: none; padding: 0; cursor: pointer; font-weight: 700; color: var(--ink);
+  text-decoration: underline; text-decoration-color: var(--lamp); text-decoration-thickness: 2px; text-underline-offset: 3px;
+}
+
+@media (max-width: 820px) {
+  .auth { grid-template-columns: 1fr; grid-template-rows: auto 1fr; }
+  .auth-side { padding: 1.2rem 1.25rem; gap: 0; }
+  .auth-pitch { display: none; }
+  .auth-main { place-items: start center; padding-top: 1.5rem; }
+}
+
+/* ---------- Account row in the sidebar ---------- */
+
+.account {
+  display: flex; align-items: center; gap: .6rem; padding: .55rem .45rem; margin-top: .7rem;
+  border-top: 1px solid var(--pine-2);
+}
+.account-avatar {
+  width: 34px; height: 34px; border-radius: 50%; flex: none; display: grid; place-items: center;
+  background: var(--lamp); color: #1b1300; font-weight: 800;
+}
+.account-text { min-width: 0; flex: 1; line-height: 1.25; }
+.account-name { display: block; font-weight: 650; font-size: .92rem; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.account-email { display: block; font-size: .76rem; color: var(--pine-muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.account .icon-btn { color: var(--pine-muted); }
+.account .icon-btn:hover { background: var(--pine-2); color: var(--pine-text); }
+
+/* =========================================================
    Responsive
    ========================================================= */
 

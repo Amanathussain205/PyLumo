@@ -7,6 +7,10 @@ dependencies = [
     "uvicorn[standard]",
     "groq",
     "python-dotenv",
+    "sqlalchemy",
+    "psycopg[binary]",
+    "bcrypt>=4.1",
+    "PyJWT[crypto]>=2.8",
 ]
 
 [project.scripts]
