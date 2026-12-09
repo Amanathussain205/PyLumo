@@ -299,7 +299,17 @@ svg { fill: none; stroke: currentColor; stroke-width: 1.9; stroke-linecap: round
 }
 .thinking .avatar i { animation: glow 1.4s ease-in-out infinite; }
 @keyframes glow { 50% { box-shadow: 0 0 20px 8px rgba(242, 177, 60, .75); transform: scale(1.12); } }
-.thinking-text { color: var(--ink-faint); padding-top: .35rem; }
+.thinking-text { color: var(--ink-faint); padding-top: .35rem; display: flex; align-items: baseline; gap: .1rem; flex-wrap: wrap; }
+.dots { display: inline-flex; gap: 3px; margin-left: .3rem; }
+.dots i { width: 5px; height: 5px; border-radius: 50%; background: var(--lamp-deep); animation: dot 1.2s ease-in-out infinite; }
+.dots i:nth-child(2) { animation-delay: .15s; }
+.dots i:nth-child(3) { animation-delay: .3s; }
+@keyframes dot { 0%, 60%, 100% { opacity: .25; transform: translateY(0); } 30% { opacity: 1; transform: translateY(-3px); } }
+
+/* While an answer writes itself out: the lamp glows and actions wait */
+.msg.revealing { cursor: pointer; }
+.msg.revealing .avatar i { animation: glow 1.4s ease-in-out infinite; }
+.msg.revealing .msg-actions { visibility: hidden; }
 
 .msg-actions { display: flex; gap: 2px; margin-top: .15rem; opacity: 0; transition: opacity .15s; }
 .msg:hover .msg-actions, .msg:focus-within .msg-actions, .msg.last .msg-actions { opacity: 1; }

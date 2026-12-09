@@ -275,10 +275,10 @@
     return n;
   }
 
-  function renderAll() {
+  function renderAll({ enter = null } = {}) {
     renderSidebar();
     renderTopbar();
-    renderThread();
+    renderThread({ enter });
     renderComposer();
   }
 
@@ -362,21 +362,134 @@
     return out;
   }
 
-  function renderThread({ scroll = true } = {}) {
+  // ---------------------------------------------------------
+  // Motion: small and purposeful, skipped for reduced motion.
+  // ---------------------------------------------------------
+
+  const reduceMotion = matchMedia("(prefers-reduced-motion: reduce)");
+  const EASE = "cubic-bezier(.2, .8, .2, 1)";
+  function animate(node, frames, options) {
+    if (reduceMotion.matches || !node?.animate) return null;
+    return node.animate(frames, { easing: EASE, fill: "backwards", ...options });
+  }
+  const riseIn = (node, delay = 0, distance = 8) => animate(node,
+    [{ opacity: 0, transform: `translateY(${distance}px)` }, { opacity: 1, transform: "none" }],
+    { duration: 300, delay });
+
+  // "Thinking" text that changes if the wait gets long, so a slow answer
+  // never looks like a frozen app.
+  const THINKING_STEPS = [
+    [0, "Thinking it through…"],
+    [5000, "Working out a clear explanation…"],
+    [14000, "Still working on it. Free AI models can be slow at busy times."],
+  ];
+  let thinkingTimer = null;
+  function updateThinking() {
+    const node = $(".thinking-text", thread);
+    if (!node || !state.pendingSince) { clearInterval(thinkingTimer); thinkingTimer = null; return; }
+    const waited = Date.now() - state.pendingSince;
+    const text = THINKING_STEPS.filter(([after]) => waited >= after).at(-1)[1];
+    const label = $(".thinking-label", node);
+    if (label.textContent !== text) {
+      label.textContent = text;
+      animate(label, [{ opacity: 0 }, { opacity: 1 }], { duration: 400 });
+    }
+  }
+
+  // New answers appear word by word, like someone writing them out. It is
+  // only a display effect: the full answer has already arrived. Click the
+  // answer (or press Esc) to show it all at once.
+  let reveal = null;  // { timer, finish }
+
+  function stopReveal() { reveal?.finish(); }
+
+  function startReveal(prose, actions, text) {
+    stopReveal();
+    const tokens = text.match(/\S+\s*|\s+/g) || [text];
+    if (reduceMotion.matches || tokens.length < 12) return;
+    const q = $$(".msg-user", thread).at(-1);
+    const target = Math.min(3200, 700 + tokens.length * 14);   // total time in ms
+    const perTick = Math.max(1, Math.ceil(tokens.length / (target / 30)));
+    let shown = 0;
+    let follow = true;
+    const stopFollow = () => { follow = false; };
+    scroller.addEventListener("wheel", stopFollow, { once: true, passive: true });
+    scroller.addEventListener("touchmove", stopFollow, { once: true, passive: true });
+    const msg = prose.closest(".msg");
+    msg.classList.add("revealing");
+
+    const paint = () => {
+      let partial = tokens.slice(0, shown).join("");
+      // Close a half-written code block so it renders as code right away.
+      if ((partial.match(/```/g) || []).length % 2) partial += "\n```";
+      prose.innerHTML = MD.render(partial);
+      if (follow && q) {
+        // Follow the answer down, but stop once the question reaches the top.
+        const qTop = q.offsetTop - thread.offsetTop + 8;
+        scroller.scrollTop = Math.min(scroller.scrollHeight - scroller.clientHeight, qTop);
+      }
+    };
+    const finish = () => {
+      clearInterval(timer);
+      reveal = null;
+      prose.innerHTML = MD.render(text);
+      msg.classList.remove("revealing");
+      msg.removeEventListener("click", finish);
+      scroller.removeEventListener("wheel", stopFollow);
+      scroller.removeEventListener("touchmove", stopFollow);
+    };
+    const timer = setInterval(() => {
+      shown = Math.min(tokens.length, shown + perTick);
+      paint();
+      if (shown >= tokens.length) finish();
+    }, 30);
+    msg.addEventListener("click", finish);
+    reveal = { timer, finish };
+    paint();
+  }
+
+  function renderThread({ scroll = true, enter = null } = {}) {
+    stopReveal();
     const c = chat();
     const view = viewMessages();
-    if (!view.length) { thread.replaceChildren(welcome()); return; }
+    if (!view.length) {
+      thread.replaceChildren(welcome());
+      if (enter === "chat") {
+        riseIn($(".welcome h2", thread)); riseIn($(".welcome .lead", thread), 40);
+        $$(".mode-card", thread).forEach((card, i) => riseIn(card, 80 + i * 40));
+        riseIn($(".chips", thread), 300);
+      }
+      return;
+    }
 
     const lastAssistant = view.reduce((acc, m, i) => (m.role === "assistant" ? i : acc), -1);
     thread.replaceChildren(...view.map((m, vi) => {
       if (m.role === "thinking") {
         return el("div", { class: "msg msg-bot thinking", "aria-label": "PyLumo is thinking" },
           el("div", { class: "avatar" }, el("i")),
-          el("div", { class: "thinking-text" }, "Thinking it through…"));
+          el("div", { class: "thinking-text" },
+            el("span", { class: "thinking-label" }, "Thinking it through…"),
+            el("span", { class: "dots", "aria-hidden": "true" }, el("i"), el("i"), el("i"))));
       }
       if (m.role === "user") return userMessage(m, c);
       return botMessage(m, c, vi === lastAssistant && !state.pending);
     }));
+
+    if (state.pending) {
+      updateThinking();
+      if (!thinkingTimer) thinkingTimer = setInterval(updateThinking, 1000);
+    }
+    if (enter === "send") {
+      // Your question rises out of the question box; the lamp fades in under it.
+      riseIn($$(".msg-user", thread).at(-1), 0, 16);
+      riseIn($(".thinking", thread), 120);
+    } else if (enter === "chat") {
+      animate(thread, [{ opacity: 0, transform: "translateY(6px)" }, { opacity: 1, transform: "none" }], { duration: 260 });
+    } else if (enter === "answer") {
+      const msg = $$(".msg-bot", thread).at(-1);
+      const content = chat().messages.at(-1)?.content;
+      if (msg && content && !state.pending) startReveal($(".prose", msg), $(".msg-actions", msg), content);
+    }
 
     if (scroll === "answer") {
       // Show the start of a new answer, not its end.
@@ -524,7 +637,8 @@
     state.lastFailed = null;
     hideError();
     state.pending = editIndex == null ? { kind: "send", text } : { kind: "edit", index: editIndex, text };
-    renderThread();
+    state.pendingSince = Date.now();
+    renderThread({ enter: editIndex == null ? "send" : null });
     renderComposer();
 
     try {
@@ -559,9 +673,11 @@
       c.updatedAt = Date.now();
       save();
       state.pending = null;
+      state.pendingSince = null;
       state.busy = false;
       renderSidebar(); renderTopbar(); renderComposer();
-      renderThread({ scroll: editIndex == null ? "answer" : false });
+      const answerIsLast = editIndex == null || editIndex + 1 === c.messages.length - 1;
+      renderThread({ scroll: editIndex == null ? "answer" : false, enter: answerIsLast ? "answer" : null });
       if (grew) {
         const dots = $("#memoryDots");
         dots.classList.remove("flash"); void dots.offsetWidth; dots.classList.add("flash");
@@ -569,6 +685,7 @@
       }
     } catch (err) {
       state.pending = null;
+      state.pendingSince = null;
       state.busy = false;
       state.lastFailed = { text, editIndex };
       if (err.category === "memory") state.memoryWarning = err.message;
@@ -622,15 +739,16 @@
     if (!empty) state.chats.unshift(c);
     state.activeId = c.id;
     state.editing = null; state.memoryWarning = null;
-    hideError(); save(); renderAll(); closeSide();
+    hideError(); save(); renderAll({ enter: "chat" }); closeSide();
     input.focus();
   }
 
   function openChat(id) {
     if (state.busy) return;
+    const switching = id !== state.activeId;
     state.activeId = id;
     state.editing = null; state.memoryWarning = null;
-    hideError(); save(); renderAll(); closeSide();
+    hideError(); save(); renderAll({ enter: switching ? "chat" : null }); closeSide();
   }
 
   function deleteChat(c) {
@@ -873,6 +991,7 @@
   document.addEventListener("keydown", e => {
     if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "k") { e.preventDefault(); newChat(); }
     if (e.key === "Escape" && side.classList.contains("open")) closeSide();
+    else if (e.key === "Escape" && reveal) stopReveal();
   });
 
   // ---------------------------------------------------------
@@ -882,7 +1001,7 @@
   chat();
   save();
   paintAccount();
-  renderAll();
+  renderAll({ enter: "chat" });
   connect();
   loadChats();
   api("/api/auth/me").then(u => {
